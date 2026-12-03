@@ -25,20 +25,22 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           token: ${{ secrets.BOT_TOKEN }}
           fetch-depth: 0
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ inputs.node_version }}
-          registry-url: "https://registry.npmjs.org"
           cache: pnpm
+
+      - name: Install npm for trusted publishing
+        run: npm install -g npm@11
 
       - name: Install dependencies & Build
         run: |
@@ -47,19 +49,19 @@ jobs:
 
       - name: Create Release PR or Publish to npm
         id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@v2
         with:
-          version: pnpm changeset version
-          publish: ${{ inputs.publish_command }}
-          commit: "chore(release): version packages"
-          title: "chore(release): version packages"
+          github-token: ${{ secrets.BOT_TOKEN }}
+          version-script: pnpm changeset version
+          publish-script: ${{ inputs.publish_command }}
+          commit-message: "chore(release): version packages"
+          pr-title: "chore(release): version packages"
         env:
-          GITHUB_TOKEN: ${{ secrets.BOT_TOKEN }}
           NPM_CONFIG_PROVENANCE: true
 
       - name: Auto-merge Version PR
-        if: steps.changesets.outputs.pullRequestNumber != ''
+        if: steps.changesets.outputs.pr-number != ''
         env:
           GH_TOKEN: ${{ secrets.BOT_TOKEN }}
         run: |
-          gh pr merge "${{ steps.changesets.outputs.pullRequestNumber }}" --auto --squash
+          gh pr merge "${{ steps.changesets.outputs.pr-number }}" --auto --squash
